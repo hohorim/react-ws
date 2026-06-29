@@ -1,0 +1,431 @@
+================================================================================
+Vue.js → React 전환 가이드
+================================================================================
+
+
+1. 핵심 철학 차이
+--------------------------------------------------------------------------------
+
+                    Vue                              React
+  ----------------  -------------------------------  ---------------------------------
+  템플릿            HTML 기반 (<template>)           JSX (JS 안에 HTML)
+  반응성            자동 (Proxy 기반)                명시적 (setState 호출 필요)
+  재실행 단위       의존성 있는 effect만             컴포넌트 함수 전체가 재실행
+  양방향 바인딩     v-model 내장                     없음. value + onChange 직접
+  공식 표준         한 가지 방식 위주                라이브러리 조합 (선택지가 많음)
+
+핵심 멘탈 모델 전환:
+  - Vue:   "값이 바뀌면 화면이 갱신된다"
+  - React: "상태가 바뀌면 컴포넌트 함수가 다시 실행된다"
+  → React에선 매 렌더마다 함수 안의 변수/함수가 새로 만들어진다.
+
+
+2. 컴포넌트 기본 (Composition API ↔ Hooks)
+--------------------------------------------------------------------------------
+
+[Vue 3 - Composition API + <script setup>]
+
+  <script setup lang="ts">
+  import { ref, computed, watch, onMounted } from 'vue'
+
+  const props = defineProps<{ name: string }>()
+  const emit = defineEmits<{ click: [id: number] }>()
+
+  const count = ref(0)
+  const double = computed(() => count.value * 2)
+
+  watch(count, (n) => console.log('changed', n))
+  onMounted(() => console.log('mounted'))
+
+  function inc() { count.value++ }
+  </script>
+
+  <template>
+    <div @click="inc">{{ name }} {{ double }}</div>
+  </template>
+
+
+[React - 함수형 + Hooks]
+
+  import { useState, useMemo, useEffect } from 'react'
+
+  type Props = { name: string; onClick: (id: number) => void }
+
+  export function MyComp({ name, onClick }: Props) {
+    const [count, setCount] = useState(0)
+    const double = useMemo(() => count * 2, [count])
+
+    useEffect(() => { console.log('changed', count) }, [count])
+    useEffect(() => { console.log('mounted') }, [])
+
+    return <div onClick={() => setCount(c => c + 1)}>{name} {double}</div>
+  }
+
+
+3. 대응표 (가장 자주 쓰는 것)
+--------------------------------------------------------------------------------
+
+[반응성 / 상태]
+
+  Vue                          React                              비고
+  ---------------------------  ---------------------------------  -----------------------------------
+  ref(0) / value.value         useState(0)                        React는 불변, setState로만 갱신
+  reactive({ ... })            useState({ ... }) / useReducer     객체도 새 객체로 교체해야 함
+  computed(() => ...)          useMemo(() => ..., [deps])         의존성 배열 직접 명시
+  watch(x, fn)                 useEffect(fn, [x])                 side effect 전용
+  watchEffect(fn)              useEffect(fn) (deps 없이)          거의 안 씀, 안티패턴 주의
+  shallowRef                   useRef                             렌더 트리거 안 함
+
+
+[템플릿 디렉티브]
+
+  Vue                              React (JSX)
+  -------------------------------  -----------------------------------------------------
+  {{ name }}                       {name}
+  :class="x"                       className={x}    (주의: class 아님)
+  :style="{color: 'red'}"          style={{color: 'red'}}    (객체)
+  v-if="ok"                        {ok && <div/>}  또는  {ok ? <a/> : <b/>}
+  v-show="ok"                      style={{display: ok ? 'block' : 'none'}}
+  v-for="x in list" :key="x.id"    {list.map(x => <li key={x.id}>...</li>)}
+  @click="fn"                      onClick={fn}    (camelCase)
+  v-model="x"                      value={x} onChange={e => setX(e.target.value)}
+  <slot />                         props.children
+  명명 슬롯 <slot name="header"/>  render prop 또는 header props로 ReactNode 전달
+
+
+[라이프사이클]
+
+  Vue              React
+  ---------------  ---------------------------------------------------
+  onMounted        useEffect(() => { ... }, [])
+  onUnmounted      useEffect(() => { return () => { cleanup } }, [])
+  onUpdated        (별도 없음) useEffect deps로 표현
+  onBeforeMount    (없음)
+  nextTick         useLayoutEffect 또는 requestAnimationFrame
+
+
+[Props / Emit]
+
+  Vue              React
+  ---------------  -----------------------------------------------------
+  defineProps      함수 인자로 받음: function Comp({ name }: Props)
+  defineEmits      콜백 함수 props로 전달: onSubmit: (v) => void
+  provide/inject   createContext + useContext
+
+
+[기타]
+
+  Vue                              React
+  -------------------------------  -----------------------------------------------------
+  <Teleport to="body">             createPortal(node, document.body)
+  <KeepAlive>                      직접 구현 (Router level에서)
+  <Suspense>                       <Suspense>  (이름 같음)
+  defineAsyncComponent             lazy(() => import(...))
+  Transition                       framer-motion 같은 라이브러리
+  ref="el"  (DOM 참조)             const ref = useRef(); <div ref={ref}/>
+
+
+4. 생태계 매핑
+--------------------------------------------------------------------------------
+
+  용도              Vue                              React
+  ----------------  -------------------------------  -----------------------------------
+  라우팅            Vue Router                       React Router
+  전역 상태         Pinia                            Zustand / Redux Toolkit / Jotai
+  서버 상태         VueQuery, Nuxt useFetch          TanStack Query  (= VueQuery)
+  폼                VeeValidate, Formkit             React Hook Form + Zod
+  UI 킷             Vuetify, Element Plus, Naive UI  shadcn/ui, MUI, Ant Design
+  SSR 프레임워크    Nuxt                             Next.js, Remix
+  빌드 도구         Vite (Vue가 만든 것)             Vite, Next의 Turbopack
+  테스트            Vitest + Vue Test Utils          Vitest + React Testing Library
+  메타 태그         @vueuse/head                     react-helmet-async / Next metadata
+
+
+5. 멘탈 모델: 꼭 알아야 할 함정
+--------------------------------------------------------------------------------
+
+(1) "왜 두 번 실행돼?" - StrictMode
+    개발 모드에서 React는 컴포넌트를 두 번 렌더해서 side effect 안전성을 검증한다.
+    Vue엔 없는 개념.
+
+
+(2) "의존성 배열" - 가장 큰 적응 포인트
+
+    useEffect(() => { fetchUser(id) }, [id])
+    //                                  ^^ 이거 빼먹으면 stale closure
+
+    Vue의 watch는 알아서 추적해주지만, React는 직접 적어야 한다.
+    ESLint  react-hooks/exhaustive-deps  룰을 꼭 켜자.
+
+
+(3) 매 렌더마다 함수가 새로 생성됨
+
+    function Parent() {
+      const handle = () => {...}             // 매번 새 함수
+      return <Child onClick={handle} />      // Child 입장에선 props가 매번 바뀜
+    }
+
+    필요시 useCallback, useMemo로 안정화. (다만 무지성 남용은 안티패턴)
+
+
+(4) 상태는 불변 업데이트
+
+    // ❌ Vue처럼 못 함
+    state.items.push(x)
+    setState(state)
+
+    // ✅ 새 객체/배열 만들기
+    setItems(prev => [...prev, x])
+    setUser(prev => ({ ...prev, name: 'new' }))
+
+    복잡하면 Immer나 Zustand의 immer middleware 사용.
+
+
+(5) class 충돌 → className
+    JSX는 JS라 예약어 충돌을 피해서 class → className, for → htmlFor로 쓴다.
+
+
+(6) v-model 대체
+
+    // 부모에서 상태 관리, 자식엔 value + onChange 내려주기 (controlled component)
+    <input value={text} onChange={e => setText(e.target.value)} />
+
+    React Hook Form 쓰면 register('name') 한 줄로 끝나서 편하다.
+
+
+(7) key는 더 까다로움
+    Vue도 같지만, React는 list뿐 아니라 컴포넌트 인스턴스 재사용/리셋을 강제하는 데도
+    key를 적극 활용한다.
+    (예: <Form key={userId}/> 하면 user 바뀔 때 폼 리셋)
+
+
+6. Pinia ↔ Zustand 빠르게
+--------------------------------------------------------------------------------
+
+[Pinia]
+
+  export const useCounter = defineStore('counter', {
+    state: () => ({ count: 0 }),
+    actions: { inc() { this.count++ } }
+  })
+
+  // 사용
+  const c = useCounter()
+  c.inc()
+
+
+[Zustand]
+
+  export const useCounter = create<State>((set) => ({
+    count: 0,
+    inc: () => set(s => ({ count: s.count + 1 }))
+  }))
+
+  // 사용
+  const { count, inc } = useCounter()
+
+
+거의 1:1 대응된다. Pinia 써봤으면 Zustand는 30분이면 적응된다.
+
+
+7. 추천 학습 순서
+--------------------------------------------------------------------------------
+
+  1. JSX와 useState         — 일단 손에 익히기
+  2. useEffect와 의존성 배열 — 가장 까다로움
+  3. 컴포넌트 리렌더 모델    — "왜 다시 실행되지?" 이해
+  4. React Router            — Vue Router랑 거의 같음
+  5. TanStack Query          — VueQuery 써봤으면 동일
+  6. React Hook Form + Zod   — 폼 자신감
+  7. Zustand                 — Pinia 대응
+  8. Context + useReducer    — 중규모 상태
+  9. 성능 최적화             — memo, useMemo, useCallback은 마지막에
+
+
+팁:
+  처음엔 useEffect를 남용하기 쉬운데, 공식 문서의
+  "You Might Not Need an Effect" (https://react.dev/learn/you-might-not-need-an-effect)
+  를 꼭 읽어보자. Vue 사고방식("값 바뀔 때 뭔가 해야지")으로 effect 쓰다보면
+  안티패턴 잔뜩 만들기 쉽다.
+
+
+8. my-app 패키지 설명 (이 프로젝트에 설치된 것들)
+--------------------------------------------------------------------------------
+
+[핵심 런타임]
+
+  패키지                 역할                                        Vue로 치면
+  ---------------------  ------------------------------------------  --------------------
+  react / react-dom      UI 라이브러리 본체.                         vue 패키지 자체
+                         react=컴포넌트/훅, react-dom=DOM 렌더링
+  react-router-dom       클라이언트 사이드 라우팅 (페이지 전환)      vue-router
+
+
+[상태 관리 / 데이터]
+
+  zustand                전역 상태 관리. 훅 하나로 store 구독         pinia (더 가벼움)
+  @tanstack/react-query  서버 데이터 fetching/캐싱/동기화.            @tanstack/vue-query
+                         로딩 상태·refetch 자동 관리
+
+
+[폼 / 검증]
+
+  react-hook-form        폼 상태 관리. 비제어 방식으로 리렌더 최소화  vee-validate / FormKit
+  zod                    스키마 기반 런타임 검증 + TS 타입 추론       yup
+  @hookform/resolvers    RHF ↔ Zod 연결 어댑터                        둘을 잇는 접착제
+
+
+[스타일링 / UI]
+
+  tailwindcss(v4)             유틸리티 CSS 프레임워크
+  @tailwindcss/vite          Tailwind v4 Vite 플러그인 (PostCSS 설정 불필요)
+  shadcn                     UI 컴포넌트를 복사해 넣는 CLI (라이브러리 아님)
+  radix-ui                   shadcn 기반 headless(스타일 없는) 접근성 컴포넌트
+  class-variance-authority   컴포넌트 variant별 className 조합 관리 (cva)
+  clsx                       조건부 className을 깔끔하게 합치는 유틸
+  tailwind-merge             충돌하는 Tailwind 클래스 정리 (px-2 px-4 → px-4)
+  tw-animate-css             Tailwind용 애니메이션 유틸
+  lucide-react               아이콘 모음
+  next-themes                다크/라이트 테마 전환
+  sonner                     토스트 알림 컴포넌트
+  @fontsource-variable/geist Geist 가변 폰트 셀프호스팅
+
+  ※ clsx + tailwind-merge + cva 는 보통 lib/utils.ts 의 cn() 함수에 함께 묶여
+    shadcn 컴포넌트들이 사용함. 셋이 한 세트.
+
+
+[빌드 / 개발 도구 (devDependencies)]
+
+  vite + @vitejs/plugin-react   번들러/개발서버. 플러그인이 JSX 변환·HMR 처리
+  typescript                    TS 컴파일러
+  @types/*                      React/Node 타입 정의
+  eslint + @eslint/js
+    + typescript-eslint         린팅 (코드 규칙 검사)
+  eslint-plugin-react-hooks     훅 규칙 검사 (의존성 배열 등)
+  eslint-plugin-react-refresh   Fast Refresh(HMR) 안전성 린트
+  globals                       ESLint용 전역변수 정의 모음
+
+
+9. .tsx 확장자란?
+--------------------------------------------------------------------------------
+
+  .ts  = TypeScript 파일
+  .tsx = TypeScript + JSX (JS 안에 HTML 같은 마크업을 쓸 수 있는 문법 포함)
+
+  function Hello() {
+    return <h1>안녕</h1>;   // ← 이 <h1>이 JSX. 그래서 .tsx
+  }
+
+  Vue로 치면 <template> 부분이 JS 코드 안으로 들어온 것.
+  → 컴포넌트 파일 = .tsx, 순수 로직/유틸/타입만 있는 파일 = .ts
+
+
+10. my-app 디렉토리 구조 (Vue ↔ React 대응)
+--------------------------------------------------------------------------------
+
+  [루트]
+  index.html        앱 진입 HTML. <div id="root">에 React 주입       index.html
+  vite.config.ts    Vite 설정 (플러그인, alias 등)
+  tsconfig*.json    TS 설정 (app=브라우저 / node=설정파일용 분리)
+  eslint.config.js  린트 규칙
+  components.json   shadcn 설정 (컴포넌트 추가 위치/스타일)
+  public/           그대로 복사되는 정적 파일 (가공 안 함)
+  dist/             npm run build 결과물 (배포용)
+
+  [src/]
+  src/
+  ├─ main.tsx      ← main.ts   앱 부팅. root에 mount + 전역 provider
+  ├─ App.tsx       ← App.vue   최상위 컴포넌트, 라우트 정의
+  ├─ index.css                 전역 스타일 + Tailwind import
+  ├─ pages/        ← views/    URL당 컴포넌트 (Home/Counter/Users/Login/NotFound)
+  ├─ components/   ← components/
+  │  ├─ layout/                공통 레이아웃 (헤더/네비 + <Outlet>)
+  │  └─ ui/                    shadcn으로 가져온 UI 컴포넌트 (내 코드로 복사됨)
+  ├─ stores/       ← stores/   zustand store (Pinia 대응) - counter.ts
+  ├─ lib/                      공용 유틸/설정
+  │  ├─ utils.ts               cn() 함수 (clsx + tailwind-merge 묶음)
+  │  └─ queryClient.ts         react-query QueryClient 설정 (캐시 정책)
+  └─ assets/       ← assets/   번들에 포함되는 정적 리소스 (import해서 사용)
+
+
+11. 번들(bundle)이란?
+--------------------------------------------------------------------------------
+
+  번들 = 흩어진 파일들을 묶어 합친 결과물.
+
+  개발 중 코드는 수십~수백 개 파일로 나뉨. 브라우저에 하나씩 따로 받게 하면 느림.
+  → Vite가 import로 연결된 코드를 따라가며 끌어모으고, 합치고, 압축·최적화해서
+    소수의 파일로 만듦. 이게 번들. (npm run build → dist/ 에 생성)
+
+    src/main.tsx ─┐
+    src/App.tsx  ─┤
+    pages/*.tsx  ─┤──► [Vite 빌드] ──► dist/assets/index-a1b2c3.js  (번들)
+    react,zustand─┘                    dist/assets/index-d4e5f6.css
+
+  [src/assets/ vs public/ 차이 — 여기서 "번들 포함"의 의미]
+
+                  src/assets/                    public/
+    처리 방식     번들에 포함됨 (Vite가 건드림)   그대로 복사만 됨
+    사용법        import hero from './assets/..'  경로로 직접 참조 /logo.png
+    최적화        압축, 파일명 해싱, 미사용 제외  없음. 손댄 그대로
+
+  ※ 번들링 개념은 React/Vue 무관한 Vite(또는 webpack)의 영역. Vue에서 겪던 동작과 동일.
+
+
+12. 실무 Vue 프로젝트(sydp-web-frontend-v1) → React 대응
+--------------------------------------------------------------------------------
+
+  ※ 일반론(섹션 4)이 아니라, 내가 실제로 쓰던 프로젝트의 스택 기준 대응표.
+    이 프로젝트는 "모던 풀스택"이 아니라 미니멀/수동 스타일임.
+
+  [실제 스택 요약]
+    언어        순수 JavaScript (.js + .vue)        ← TypeScript 안 씀
+    라우팅      vue-router
+    전역 상태   provide/inject + reactive() 전역객체  ← Pinia 안 씀!
+    HTTP        axios + 커스텀 인터셉터               ← vue-query 안 씀
+    폼/검증     수동 (controlled)                     ← vee-validate/zod 안 씀
+    스타일      전역 style.css + scoped CSS           ← Tailwind/UI킷 안 씀
+    이벤트버스  커스텀 EventBroadcast 모듈
+    디렉티브    커스텀 v-resizable-table
+    다이얼로그  커스텀 DialogPlugin (전역 alert)
+    날짜        dateformat 라이브러리
+    특화        cesium·three·web-ifc(BIM 3D), gridstack,
+                apexcharts, toast-ui calendar, vue-quill, dompurify
+    포매터      없음 (Prettier 안 씀)
+    구조        modules/(기능별) + composables/ + directives/ + 멀티페이지(MPA)
+
+  [핵심 멘탈모델]
+    이 프로젝트 상태관리의 척추 = main.js에서 reactive() 전역객체(globalInstance)를
+    만들어 app.provide()로 주입 → 각 컴포넌트가 inject()로 꺼내 씀.
+    axios·유틸·이벤트버스도 전부 provide/inject로 공유.
+
+  [대응표 — 이 프로젝트 기준]
+
+    이 Vue 프로젝트                  React 대응                          비고
+    ------------------------------   ---------------------------------   ---------------------------
+    provide/inject + reactive() 전역  React Context + useState/useReducer  Zustand 아님! Context가 직접 대응
+    inject('globalInstance')         useContext(GlobalContext)
+    axios + 인터셉터                  axios + 인터셉터 (그대로)            react-query 불필요, axios 동일
+    수동 폼                           controlled component (value+onChange) RHF/Zod 없이 가능
+    커스텀 디렉티브 v-xxx             커스텀 훅 또는 ref 콜백 래퍼          React엔 디렉티브 개념 없음
+    EventBroadcast 이벤트버스         Context + 콜백, 또는 작은 pub/sub
+    DialogPlugin 전역 alert          Context Provider + useDialog() 훅
+    style.css + scoped               전역 CSS + CSS Module(*.module.css)   Tailwind 안 써도 됨
+    dateformat                       date-fns / dayjs (또는 dateformat 그대로)
+    apexcharts                       react-apexcharts
+    vue-quill                        react-quill (또는 quill 직접)
+    cesium / three / web-ifc         그대로 (프레임워크 무관, ref+useEffect로 마운트)
+    gridstack                        그대로 (ref로 제어)
+    dompurify                        dompurify (그대로)
+    app.use(plugin)                  Provider 컴포넌트로 감싸기
+    Vite alias @ → src               동일 (vite.config + tsconfig paths)
+
+  [my-app(학습용)과의 관계 — 결정사항]
+    my-app은 일부러 "모던 React 풀스택"으로 유지하기로 함:
+      상태=Zustand, 데이터=react-query, 폼=RHF+Zod, 스타일=Tailwind+shadcn, 언어=TS
+    이유: React를 처음 하므로 안 써본 모던 도구를 직접 경험하는 게 학습에 이득.
+    실무 패턴(Context/axios/수동폼)은 이미 Vue에서 해봤으니 옮기기 쉬움.
+    → 위 대응표는 나중에 실무 코드를 React로 포팅할 때 참고용.
+
+
+================================================================================

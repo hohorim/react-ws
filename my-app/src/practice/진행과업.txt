@@ -1,0 +1,269 @@
+═══════════════════════════════════════════════════════════════
+  리액트 종합 연습 가이드 (Vue 출신용)
+  — 공홈 "Learn React" 3대 챕터 전부 —
+═══════════════════════════════════════════════════════════════
+
+목표: UI 표현 → 상호작용 → State 관리 → 탈출구 까지, 손으로 직접 익히기.
+교재는 이 txt, 코딩은 챕터별 파일에서:
+  src/practice/chapters/ChapterA.tsx   (A. UI 표현하기)
+  src/practice/chapters/ChapterB.tsx   (B. 상호작용 추가하기)
+  src/practice/chapters/ChapterC.tsx   (C. State 관리하기)
+  src/practice/chapters/ChapterD.tsx   (D. 탈출구)
+  src/pages/PracticePage.tsx           (화면 배치만 하는 얇은 조립 파일 — 안 건드려도 됨)
+
+공홈 3대 챕터:
+  A. UI 표현하기        https://ko.react.dev/learn/your-first-component
+  B. 상호작용 추가하기   https://ko.react.dev/learn/responding-to-events
+  C. State 관리하기      https://ko.react.dev/learn/reacting-to-input-with-state
+
+
+───────────────────────────────────────────────────────────────
+0. 앱 먼저 띄우기
+───────────────────────────────────────────────────────────────
+터미널에 이 줄 입력 (앞의 ! 까지 그대로):
+
+    ! cd D:\react-ws\my-app && npm run dev
+
+→ 주소(보통 http://localhost:5173) 열고 상단 메뉴 [Practice] 클릭.
+  3개 챕터 섹션(A/B/C)이 카드로 보입니다. 저장하는 순간 화면 자동 갱신.
+  (Vue 의 hot reload 와 같음)
+
+고칠 파일: src/practice/chapters/ChapterA~D.tsx
+  → 각 레슨 함수에  👉 TODO <id>  주석이 위치 표시로 달려 있어요.
+  (레슨 ID 의 알파벳 = 파일. 예: 레슨 C-3 은 ChapterC.tsx 안에 있음)
+
+
+───────────────────────────────────────────────────────────────
+   학습 진행 방법 (과제 · 힌트 · 책갈피)
+───────────────────────────────────────────────────────────────
+각 레슨 카드 아래에 [과제] 패널이 있어요. 흐름은 이렇게:
+
+  1) 과제 글을 읽고, 해당 ChapterX.tsx 의  👉 TODO <id>  위치를 찾아 직접 고친다.
+  2) 막히면 [💡 힌트 보기] → [다음 힌트] 를 눌러 한 단계씩 펼친다.
+     (방향 → 구체적 방법 → ✅ 정답 코드 순. 정답이 바로 안 보이게 단계별!)
+  3) 다 했으면 [완료] 체크.  이어서 할 곳은 [🏷️ 책갈피] 로 표시.
+  4) 다음에 들어오면 맨 위 [🔖 이어하기] 버튼으로 책갈피 레슨까지 스크롤.
+
+· 과제/힌트 데이터:  src/practice/chapters/todos.ts  (정답을 코드에서 분리해 둔 곳)
+· 완료/책갈피 상태:  localStorage 에 저장돼 새로고침해도 유지됨.
+  (이 저장 로직 자체가 레슨 D-5 "커스텀 훅" 의 실전판: practice/useLocalStorage.ts)
+· 진행률 바:  완료한 레슨 수 / 전체.
+
+빨간 줄(타입 에러) 전체 점검:
+    ! cd D:\react-ws\my-app && npx tsc --noEmit
+
+
+───────────────────────────────────────────────────────────────
+   Vue → React 한눈 매핑 (헷갈릴 때 여기)
+───────────────────────────────────────────────────────────────
+   Vue                          React
+   ──────────────────────────   ──────────────────────────────
+   .vue 파일 1개                함수 1개 (대문자로 시작)
+   <template>                   return ( <JSX...> )
+   {{ value }}                  { value }            (중괄호 1개)
+   :class / class               className
+   props                        props (받을 때 { } 구조분해)
+   v-if / v-else                조건 ? A : B   /  조건 && A
+   v-for + :key                 array.map(...) + key
+   @click="fn"                  onClick={fn}
+   ref(0)                       const [n, setN] = useState(0)
+   n.value++                    setN(n + 1)
+   computed(() => ...)          렌더 본문에서 그냥 계산한 변수
+   watch / 부작용               useEffect / 이벤트 핸들러
+   Vuex mutation                reducer (순수!)
+   Vuex action                  이벤트 핸들러 (부작용은 여기)
+   provide('k', v)              <Ctx.Provider value={v}>
+   inject('k')                  useContext(Ctx)
+
+
+═══════════════════════════════════════════════════════════════
+  챕터 A — UI 표현하기 (Describing the UI)
+═══════════════════════════════════════════════════════════════
+
+A-1. 컴포넌트 = "화면을 return 하는 함수"
+  핵심: 컴포넌트는 그냥 함수. return 한 <JSX> 가 화면이 됨.
+        함수 이름은 꼭 "대문자" 시작 (소문자면 HTML 태그로 착각).
+  [해보기] Greeting 의 인사말 바꾸기.
+
+A-2. JSX 규칙 (HTML 같지만 JS다)
+  - class (X) → className (O)   ※ class 는 JS 예약어
+  - 모든 태그는 닫기:  <br />  <hr />  <img src=".." />
+  - return 최상위 태그는 1개 → <div> 나 <>...</> 로 감쌈
+  [해보기] JsxRules 의 [TODO] 에 <p> 한 줄 더.
+  [일부러 에러] className 을 class 로 바꿔 경고 확인 후 되돌리기.
+
+A-3. 중괄호 { } 로 JS 값 넣기
+  Vue 의 {{ }} 와 같음 (단 중괄호 1개). 변수+계산식(year+1) 다 됨.
+  [해보기] Curly 의 name 바꾸기, {year * 2} 같은 식 하나 더 출력.
+
+A-4. props (부모 → 자식, 단방향)
+  내려줄 때:  <Badge label="React" />
+  받을 때:    function Badge({ label }) { ... }   ← { } 구조분해
+  [해보기] BadgeDemo 에 <Badge label="..." /> 하나 더.
+  [생각] label 을 안 주면? 하나 지워서 확인.
+
+A-5. 조건부 렌더링 (보일까 말까)
+  JSX 안에선 if 못 씀 → 삼항/&& 사용.
+    { 조건 ? <A/> : <B/> }      { 조건 && <조건참일때만/> }
+  [해보기] StatusDemo 에 && 로 "isDone 일 때만 🎉" 추가.
+
+A-6. 리스트 (배열을 화면에 뿌리기)
+  배열.map() 으로 항목마다 태그 생성. 각 항목에 key 필수(:key 와 같음).
+    {fruits.map((f) => <li key={f}>{f}</li>)}
+  [해보기] FruitList 배열에 과일 하나 더 → 줄이 늘어남.
+
+
+═══════════════════════════════════════════════════════════════
+  챕터 B — 상호작용 추가하기 (Adding Interactivity)
+═══════════════════════════════════════════════════════════════
+
+B-1. 이벤트에 응답하기
+  onClick={함수}  — "함수를 넘기는" 것. ()를 붙이면 렌더 때 즉시 실행돼버림!
+    ✅ onClick={() => alert('hi')}      ❌ onClick={alert('hi')}
+  Vue 의 @click="fn" 에 해당.
+  [해보기] EventDemo 에 onMouseEnter 도 추가.
+
+B-2. useState — 화면을 바꾸는 기억
+  const [count, setCount] = useState(0)   // [값, 갱신함수] = useState(초깃값)
+  ★ 일반 let 변수를 바꿔도 화면 안 바뀜! 오직 setState 만 리렌더.
+  Vue: ref(0) / count.value++  ↔  setCount(count + 1)
+  [해보기] Counter 에 "리셋" 버튼(setCount(0)) 추가. 버튼 안에 라벨 글자 넣기!
+
+B-3. state 업데이트 큐 (스냅샷 vs 누적)  ★중요·헷갈림 1순위
+  한 번의 렌더 동안 state 값은 "스냅샷"으로 고정됨.
+    setN(n + 1); setN(n + 1); setN(n + 1)   → 전부 같은 n(0) 기준 = 결국 +1
+    setN(c => c+1); setN(c => c+1); ...      → 직전 결과 누적 = 진짜 +3
+  [해보기] QueueDemo 의 두 버튼을 눌러 결과 차이를 눈으로 확인.
+
+B-4. 배열/객체 불변 업데이트
+  state 를 직접 수정(push/splice/obj.x=) 금지! 항상 "새 것"을 만들어 set.
+    추가: setSel([...sel, id])      제거: setSel(sel.filter(x => x !== id))
+  ★ "있냐?" 판단은 find 반환값 truthy 체크 말고 includes 로!
+  [복습] id:0 이 falsy 라 if(!find(...)) 가 0 에서 터졌던 그 버그.
+  [해보기] TagPicker 에 "전체 해제"(setSelected([])) 버튼 추가.
+
+
+═══════════════════════════════════════════════════════════════
+  챕터 C — State 관리하기 (Managing State)
+═══════════════════════════════════════════════════════════════
+
+C-1. 파생 상태 ("화면용 값은 state 에서 계산하라")
+  핸들러에서 별도 변수를 바꾸지 말 것. state 하나로부터 매 렌더 계산.
+  = Vue 의 computed.
+  [복습] Picture 에서 backClass 를 따로 바꿔서 화면이 안 변하던 버그.
+  [해보기] ActiveBox 에 테두리도 isActive 따라 바뀌게(border-4 / border).
+
+C-2. 컴포넌트 간 state 공유 = 상태 끌어올리기(Lifting State Up)
+  두 자식이 같은 값을 쓰면 → 상태를 "공통 부모" 1개로 올리고,
+  값과 갱신함수를 props 로 내려줌.
+  [해보기] LiftingDemo 에 NameInput 을 하나 더 넣어 같은 name 공유시키기
+           (아무 입력창이나 쳐도 둘 다 같이 바뀜).
+
+C-3. useReducer (복잡한 상태 전이를 한곳에)
+  const [state, dispatch] = useReducer(reducer, 초기값)
+  ★ reducer 는 "순수"해야 함 — alert/fetch 같은 부작용 절대 금지!
+    (StrictMode 가 개발 중 reducer 를 2번 호출해서 부작용을 들춰냄)
+    부작용은 reducer 말고 이벤트 핸들러에서.
+  Vue 비유: Vuex mutation = reducer / Vuex action = 이벤트 핸들러
+  [복습] send_message 케이스에 alert 넣어서 2번 뜨던 그 버그.
+  [해보기] cartReducer 에 'add5' 케이스+버튼 추가 (부작용은 onClick 에서).
+
+C-4. useContext (prop drilling 없이 깊은 곳에 값 꽂기)
+  Vue 의 provide/inject 와 1:1.
+    <ThemeContext.Provider value={x}>  ↔  provide('theme', x)
+    useContext(ThemeContext)           ↔  inject('theme')
+  [해보기] ThemeDemo 에서 ThemedLabel 이 theme 을 props 없이 꺼내는 것 확인.
+
+C-5. 최종 보스 — Context + Reducer (실무 표준 패턴)
+  state 용 / dispatch 용 Context 2개 + 커스텀 훅(useTodos/useTodosDispatch).
+  깊은 자식이 props 0개로 전역 상태를 읽고 갱신함.
+  = Pinia/Vuex 없이 provide/inject 로 store 를 만든 셈.
+  [해보기] useTodos() 만 받아 "남은 N개" 를 계산하는 <RemainingCount /> 를
+           새로 만들어 TodosDemo 안에 넣기 (props 로 넘기지 않는 게 포인트!).
+
+
+═══════════════════════════════════════════════════════════════
+  챕터 D — 탈출구 (Escape Hatches)
+  React "바깥" 세계와 엮는 도구들. 평소엔 잘 안 쓰고, 필요할 때만.
+═══════════════════════════════════════════════════════════════
+
+D-1. useRef — "리렌더를 일으키지 않는 상자"
+  const r = useRef(0);  r.current 를 바꿔도 화면 안 바뀜. 렌더 사이 값은 유지.
+  ★ Vue 의 ref 와 헷갈리지 말 것! Vue ref 는 반응형, React useRef 는 비반응형.
+    오히려 "반응형 아닌 인스턴스 변수(this.x)" 에 가까움.
+  쓰는 곳: 타이머 id 보관, 이전 값 기억, DOM 노드 잡기 등.
+  [해보기] RefDemo 에서 첫 버튼만 여러 번 누른 뒤 두 번째 버튼으로 값 반영 확인.
+
+D-2. useRef 로 DOM 직접 조작
+  <input ref={inputRef} />  →  inputRef.current?.focus()
+  Vue 비유: <input ref="el"> + this.$refs.el.focus()
+  [해보기] FocusDemo 에 "지우기" 버튼 추가 (inputRef.current.value = '').
+
+D-3. useEffect — 외부 시스템과 "동기화"  ★헷갈림 1순위
+  useEffect(() => { ...시작...; return () => {...정리...} }, [의존성])
+    · 의존성 배열의 값이 바뀔 때 effect 재실행
+    · return 한 함수 = cleanup (다음 실행 전 / 언마운트 시 호출)
+  Vue 비유: onMounted + onUnmounted(정리) + watch(의존성) 을 합친 것.
+  주의: setInterval/구독 같은 건 cleanup 에서 꼭 치워야 누수 안 생김.
+  [해보기] ClockDemo 시작/정지 눌러보며 cleanup 이 타이머 멈추는 것 확인.
+
+D-4. "Effect 가 필요 없을 수도 있다" (안티패턴 주의!)
+  다른 state 로부터 계산되는 값을, useEffect 로 또 다른 state 에 저장하지 말 것.
+  그냥 렌더 중에 계산하면 됨 (= 파생 상태, 레슨 C-1 / Vue 의 computed).
+    ❌ useEffect(() => setFull(first+last), [first,last])
+    ✅ const full = first + last
+  [생각] NoEffectDemo 가 effect 없이도 잘 도는 이유를 설명해보기.
+
+D-5. 커스텀 훅 — 로직 재사용 (이름은 반드시 use 로 시작)
+  여러 컴포넌트가 쓰는 state 로직을 useXxx 함수로 빼서 재사용.
+  Vue 비유: composable (useMouse, useToggle ...).
+  ★ 같은 훅을 여러 번 호출해도 state 는 각각 독립 (Vue composable 과 동일).
+  [해보기] CustomHookDemo 에서 useToggle 을 한 번 더 호출해 독립 패널 하나 더.
+
+
+═══════════════════════════════════════════════════════════════
+  챕터 E — 실전 라이브러리 (이 프로젝트에 이미 깔린 것들)
+  "Learn React" 코어(A~D)가 안 다루는 3가지 상태를 전용 도구로 해결.
+  더 완성된 페이지 예제: UsersPage / LoginPage / CounterPage.
+═══════════════════════════════════════════════════════════════
+
+   왜 이 3개냐? — 코어가 안 풀어주는 "상태 3종"을 메꿔줌:
+     서버 상태(fetch/캐시/로딩/에러)  → React Query
+     폼 상태(검증/에러메시지)         → React Hook Form + Zod
+     전역 클라이언트 상태             → Zustand (≈ Vue 의 Pinia)
+   셋 다 package.json 에 이미 설치돼 있어요 (새 의존성 X).
+
+E-1. Zustand — props 없는 전역 store
+  create((set) => ({ 값, 액션 })) 로 store 정의 →
+  어느 컴포넌트든 useStore((s) => s.값) 으로 구독 (selector 로 필요한 것만).
+  Vue 비유: Pinia. (Context+Reducer 의 가벼운 대안 — 보일러플레이트 적음)
+  [해보기] removeBear 액션 + 버튼 추가.
+
+E-2. React Query — 서버 상태를 useQuery 하나로
+  useQuery({ queryKey, queryFn }) → data/isLoading/isError/refetch 자동 제공.
+  queryKey 가 바뀌면 자동 재요청, 같은 key 는 캐시 재사용.
+  ★ useEffect + useState 로 fetch 직접 짜지 말 것 — 로딩/에러/캐시 다 떠맡게 됨.
+  Vue 비유: TanStack Query (Vue 판도 사실상 동일 개념).
+  [해보기] "이전 글" 버튼 추가 (id 가 1 미만으로 안 내려가게).
+
+E-3. React Hook Form + Zod — 폼 + 검증
+  zod 스키마로 규칙 정의 → zodResolver 로 RHF 에 연결 → errors 에 메시지 자동.
+  register('필드') 를 input 에 펼쳐 연결. (shadcn <Form> 버전은 LoginPage.tsx)
+  Vue 비유: VeeValidate + zod.
+  [해보기] email 필드 + 형식 검증 추가.
+
+
+───────────────────────────────────────────────────────────────
+점검 / 다음
+───────────────────────────────────────────────────────────────
+타입 에러 점검:
+    ! cd D:\react-ws\my-app && npx tsc --noEmit
+
+A~E 의 과제를 다 해봤다면 코어 + 실전 스택까지 한 바퀴 완주!
+더 가고 싶다면:
+  · React Router 심화 (로더/중첩 라우트) — 이미 react-router-dom 설치됨
+  · React Query 의 useMutation (서버에 쓰기/낙관적 업데이트)
+  · Zustand persist 미들웨어 (localStorage 자동 저장)
+
+(참고: import/export·컴포넌트 트리 예제는 practice/exports/ 폴더의
+ PackingList 예제에 남아있어요.)
