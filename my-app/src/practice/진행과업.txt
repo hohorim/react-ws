@@ -9,7 +9,14 @@
   src/practice/chapters/ChapterB.tsx   (B. 상호작용 추가하기)
   src/practice/chapters/ChapterC.tsx   (C. State 관리하기)
   src/practice/chapters/ChapterD.tsx   (D. 탈출구)
-  src/pages/PracticePage.tsx           (화면 배치만 하는 얇은 조립 파일 — 안 건드려도 됨)
+  src/practice/chapters/ChapterE.tsx   (E. 실전 라이브러리)
+  src/practice/chapters/ChapterF.tsx   (F. TypeScript 타입 입문)
+
+  화면 조립 파일 (구조만 담당 — 보통 안 건드려도 됨):
+  src/router.tsx                       (라우트 정의 한곳 — Vue 의 router.js 격)
+  src/pages/PracticeLayout.tsx         (/practice 공통 머리말·탭·진행률, done/bookmark 소유)
+  src/pages/ChapterPage.tsx            (/practice/:chapterKey — 챕터 하나만 렌더)
+  ※ 예전의 PracticePage.tsx 는 위 둘(레이아웃/페이지)로 쪼개졌어요.
 
 공홈 3대 챕터:
   A. UI 표현하기        https://ko.react.dev/learn/your-first-component
@@ -24,9 +31,10 @@
 
     ! cd D:\react-ws\my-app && npm run dev
 
-→ 주소(보통 http://localhost:5173) 열고 상단 메뉴 [Practice] 클릭.
-  3개 챕터 섹션(A/B/C)이 카드로 보입니다. 저장하는 순간 화면 자동 갱신.
-  (Vue 의 hot reload 와 같음)
+→ 주소(보통 http://localhost:5173) 열고 상단 [Practice ▾] 드롭다운에서 챕터 선택.
+  (또는 /practice 안의 탭 A~F 클릭)  URL 이 /practice/a 처럼 챕터별로 바뀝니다.
+  한 화면엔 "고른 챕터 하나"만 카드로 뜹니다. 저장하는 순간 화면 자동 갱신.
+  (Vue 의 hot reload + 동적 라우트 :chapterKey 와 같음)
 
 고칠 파일: src/practice/chapters/ChapterA~D.tsx
   → 각 레슨 함수에  👉 TODO <id>  주석이 위치 표시로 달려 있어요.
@@ -220,6 +228,12 @@ D-5. 커스텀 훅 — 로직 재사용 (이름은 반드시 use 로 시작)
   ★ 같은 훅을 여러 번 호출해도 state 는 각각 독립 (Vue composable 과 동일).
   [해보기] CustomHookDemo 에서 useToggle 을 한 번 더 호출해 독립 패널 하나 더.
 
+D-6. ref 콜백 + cleanup — DOM 노드 여러 개를 Map 으로 관리
+  ref 에 함수를 주면 React 가 두 번 호출: 장착 시 node 전달(map.set), 분리 시
+  return 한 함수 호출(map.delete). 사라진 노드를 map 에서 지워야 유령이 안 남음.
+  Vue 비유: :ref 를 함수로 준 뒤 언마운트 때 정리하는 것 (useEffect cleanup 발상).
+  [해보기] items 를 12칸으로 늘리고 "맨 뒤(11)" 스크롤 버튼 추가.
+
 
 ═══════════════════════════════════════════════════════════════
   챕터 E — 실전 라이브러리 (이 프로젝트에 이미 깔린 것들)
@@ -253,15 +267,54 @@ E-3. React Hook Form + Zod — 폼 + 검증
   [해보기] email 필드 + 형식 검증 추가.
 
 
+═══════════════════════════════════════════════════════════════
+  챕터 F — TypeScript 타입 입문 (JS 만 하던 사람용 최소 생존팩)
+  "TS = JS + 타입". 빌드하면 타입은 다 사라지고 순수 JS 만 남음.
+  → 타입은 '실행 코드'가 아니라 '실수를 미리 잡아주는 설명'.
+  공홈: https://www.typescriptlang.org/docs/handbook/2/everyday-types.html
+═══════════════════════════════════════════════════════════════
+
+F-1. 타입 추론 vs 명시
+  변수/반환은 대개 TS 가 알아서 추론 → 안 적어도 됨.
+  꼭 적는 곳: 추론 안 되는 "함수 인자". (a: number, b: number) => a + b
+  [해보기] number 두 개를 곱하는 multiply 를 만들어 출력에 "3 × 4 = 12" 추가.
+
+F-2. type — 객체 "모양"에 이름 붙이기 (제일 많이 씀)
+  type User = { id: number; name: string; admin: boolean; nickname?: string }
+  ?  = 옵셔널(있어도 되고 없어도 됨). 필드 누락/오타는 빨간 줄로 즉시 잡힘.
+  [해보기] user 에 nickname 을 넣어 '(별명: ...)' 이 뜨게. (? 를 지우면 필수가 됨)
+
+F-3. interface + extends (상속)
+  interface 도 객체 모양 정의 (type 과 거의 같음). extends 로 상속됨.
+  interface Dog extends Animal { breed: string }
+  [해보기] interface Cat extends Animal 만들고 🐱 고양이 카드 한 줄 추가.
+
+F-4. 유니언 | · 리터럴 · 옵셔널 ?  (JS 엔 없던, TS 에서 제일 자주 만남)
+  type Status = 'idle' | 'loading' | 'done'  → 이 셋 중 하나로 고정(자바 enum 느낌).
+  Record<Status, string> 처럼 쓰면 빠뜨린 상태를 타입이 잡아줌.
+  [해보기] 'error' 상태 추가 → labelOf·order 에도 끼워넣기.
+
+F-5. 제네릭 <T> — "타입을 인자로 받는" 함수/타입 (자바 제네릭과 동일)
+  any 와 달리 들어온 타입을 그대로 흘려보내 검사를 유지.
+  function first<T>(arr: T[]): T | undefined { return arr[0] }
+  [해보기] 마지막 요소를 주는 last<T> 를 만들어 출력에 추가.
+
+F-6. any vs unknown (막힐 때의 비상구)
+  any     : 검사 꺼버림 (= JS 로 후퇴, 위험).
+  unknown : 쓰기 전에 타입 확인(narrow) 강제 → 안전. (typeof 로 좁힌 뒤 사용)
+  [관찰] raw 를 unknown → any 로 바꾸고 typeof 검사를 지워도 에러가 안 나는지 비교.
+
+
 ───────────────────────────────────────────────────────────────
 점검 / 다음
 ───────────────────────────────────────────────────────────────
 타입 에러 점검:
     ! cd D:\react-ws\my-app && npx tsc --noEmit
 
-A~E 의 과제를 다 해봤다면 코어 + 실전 스택까지 한 바퀴 완주!
+A~F 의 과제를 다 해봤다면 코어 + 실전 스택 + TS 까지 한 바퀴 완주!
 더 가고 싶다면:
-  · React Router 심화 (로더/중첩 라우트) — 이미 react-router-dom 설치됨
+  · React Router 심화 — 중첩/동적 라우트(:chapterKey)는 이미 적용됨.
+    다음은 loader/action (데이터 라우터) 붙여보기.
   · React Query 의 useMutation (서버에 쓰기/낙관적 업데이트)
   · Zustand persist 미들웨어 (localStorage 자동 저장)
 

@@ -112,6 +112,56 @@ function CustomHookDemo() {
     )
 }
 
+// D-6) ref 콜백 + cleanup — DOM 노드를 "함수 ref"로 잡고, Map 으로 여러 개 관리
+//      ref 에 함수를 주면 React 가 두 번 호출:
+//        · 장착 시: node(진짜 DOM)를 넘겨줌  → map.set(키, node)
+//        · 분리 시: return 한 함수를 호출      → map.delete(키)  (useEffect 의 cleanup 과 같은 발상)
+//      delete 를 해야 "사라진 li" 가 주소록(Map)에 유령으로 안 남음.
+//      (공홈 CatFriends 예제의 축소판: 버튼으로 특정 항목까지 가로 스크롤)
+function ScrollListDemo() {
+    // itemsRef = "지금 화면에 떠있는 id → 그 DOM 노드" 주소록
+    const itemsRef = useRef<Map<number, HTMLLIElement> | null>(null)
+    const items = [0, 1, 2, 3, 4, 5, 6, 7]
+
+    function getMap() {
+        if (!itemsRef.current) itemsRef.current = new Map() // 최초 1회 초기화
+        return itemsRef.current
+    }
+    function scrollTo(id: number) {
+        const node = getMap().get(id) // 주소록에서 DOM 꺼내기
+        node?.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' })
+    }
+
+    return (
+        <div className="space-y-2 text-sm">
+            <div className="flex gap-2">
+                <button className={btn} onClick={() => scrollTo(0)}>맨 앞(0)</button>
+                <button className={btn} onClick={() => scrollTo(4)}>가운데(4)</button>
+                <button className={btn} onClick={() => scrollTo(7)}>맨 뒤(7)</button>
+            </div>
+            <ul className="flex gap-2 overflow-x-auto rounded border p-2">
+                {items.map((id) => (
+                    <li
+                        key={id}
+                        ref={(node) => {
+                            const map = getMap()
+                            map.set(id, node!) // ① 장착: 주소록에 등록
+                            return () => {
+                                map.delete(id) // ② 분리: 사라질 때 등록 해지 (cleanup)
+                            }
+                        }}
+                        className="flex h-16 w-24 shrink-0 items-center justify-center rounded bg-muted font-mono text-lg"
+                    >
+                        #{id}
+                    </li>
+                ))}
+            </ul>
+            <p className="text-muted-foreground">버튼을 누르면 해당 칸까지 부드럽게 가로 스크롤됩니다.</p>
+            {/* 👉 TODO D-6 */}
+        </div>
+    )
+}
+
 export const chapterD: Chapter = {
     key: 'D',
     title: 'D. 탈출구 (Escape Hatches)',
@@ -122,5 +172,6 @@ export const chapterD: Chapter = {
         { id: 'D-3', title: 'useEffect (외부 시스템 동기화·정리)', node: <ClockDemo /> },
         { id: 'D-4', title: 'Effect 가 필요 없을 수도 (안티패턴)', node: <NoEffectDemo /> },
         { id: 'D-5', title: '커스텀 훅 (= composable)', node: <CustomHookDemo /> },
+        { id: 'D-6', title: 'ref 콜백 + cleanup (Map 으로 여러 DOM)', node: <ScrollListDemo /> },
     ],
 }

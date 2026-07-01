@@ -1,5 +1,5 @@
 // 레슨 카드 하단에 붙는 "과제" 패널 — 과제 설명 + 점진적 힌트 + 완료/책갈피.
-// 완료/책갈피 상태는 부모(PracticePage)가 localStorage 로 들고 있고 props 로 내려줌.
+// 완료/책갈피 상태는 부모(PracticeLayout)가 localStorage 로 들고 있고 props 로 내려줌.
 import { todoFor } from '@/practice/chapters/todos'
 import { btn } from '@/practice/chapters/shared'
 import { HintBox } from './HintBox'

@@ -186,6 +186,16 @@ export const TODOS: PracticeTodo[] = [
             '버튼+패널 한 세트를 더 그리면 서로 독립적으로 열고 닫힙니다.',
         ],
     },
+    {
+        lessonId: 'D-6',
+        kind: 'edit',
+        task: 'items 를 12칸으로 늘리고, 맨 끝(11)으로 스크롤하는 버튼을 추가해보세요. (cleanup 없이도 동작하지만, 왜 delete 가 필요한지 생각해보기)',
+        hints: [
+            'const items = [0,1,2,3,4,5,6,7,8,9,10,11] 로 배열만 늘리면 li 도 자동으로 늘어납니다.',
+            '버튼 추가: <button className={btn} onClick={() => scrollTo(11)}>맨 뒤(11)</button>',
+            'ref 콜백의 return 함수(map.delete)는 li 가 사라질 때 호출돼 주소록에서 죽은 DOM 을 치웁니다. 안 지우면 사라진 노드를 계속 들고 있어 누수/오동작.',
+        ],
+    },
 
     // ── 챕터 E ──────────────────────────────────────────────
     {
@@ -216,6 +226,67 @@ export const TODOS: PracticeTodo[] = [
             "스키마에 필드 추가: email: z.string().email('이메일 형식이 아니에요.')",
             "JSX 에 <input {...register('email')} /> 추가.",
             '에러 표시: {errors.email && <p className="text-xs text-destructive">{errors.email.message}</p>}',
+        ],
+    },
+
+    // ── 챕터 F (TypeScript) ─────────────────────────────────
+    {
+        lessonId: 'F-1',
+        kind: 'edit',
+        task: 'number 두 개를 곱하는 multiply 함수를 만들어, 출력에 "3 × 4 = 12" 도 보이게 하세요.',
+        hints: [
+            'add 처럼 인자에 타입을 적습니다: (a: number, b: number) => a * b',
+            'const multiply = (a: number, b: number) => a * b',
+            '<p> 안에 · 3 × 4 = <b>{multiply(3, 4)}</b> 추가.',
+        ],
+    },
+    {
+        lessonId: 'F-2',
+        kind: 'edit',
+        task: "user 객체에 nickname 을 넣어 화면에 '(별명: ...)' 이 뜨게 해보세요.",
+        hints: [
+            'nickname 은 옵셔널(?)이라 안 넣어도 에러는 안 나지만, 넣으면 화면에 표시되도록 이미 연결돼 있어요.',
+            "const user: User = { id: 1, name: '호림', admin: true, nickname: '호리' }",
+            '보너스: User 에서 nickname? 의 ? 를 지우면 "필수" 가 되어 빨간 줄이 뜨는 걸 확인해보기.',
+        ],
+    },
+    {
+        lessonId: 'F-3',
+        kind: 'edit',
+        task: 'interface Cat extends Animal 을 만들고, 🐱 고양이 카드를 한 줄 추가해보세요.',
+        hints: [
+            'Dog 처럼 Animal 을 상속해 고유 필드를 더합니다: interface Cat extends Animal { indoor: boolean }',
+            "const cat: Cat = { name: '나비', indoor: true }",
+            'return 의 <p> 아래에 🐱 {cat.name} 줄을 하나 더. (형제 태그가 2개면 <>...</> 로 감싸기)',
+        ],
+    },
+    {
+        lessonId: 'F-4',
+        kind: 'edit',
+        task: "Status 에 'error' 상태를 추가하고, 순환 버튼에도 끼워 넣으세요.",
+        hints: [
+            "유니언에 한 줄 더: type Status = 'idle' | 'loading' | 'done' | 'error'",
+            "labelOf 에도 항목 추가: error: '❌ 에러'  (안 넣으면 Record 타입이 빨간 줄로 잡아줌!)",
+            "order 배열에도 'error' 를 추가해야 '다음 상태' 로 돌다가 보입니다.",
+        ],
+    },
+    {
+        lessonId: 'F-5',
+        kind: 'edit',
+        task: '배열의 마지막 요소를 돌려주는 제네릭 함수 last<T> 를 만들어 출력에 추가하세요.',
+        hints: [
+            'first 를 거의 그대로 베끼되 인덱스만 바꿉니다.',
+            'function last<T>(arr: T[]): T | undefined { return arr[arr.length - 1] }',
+            "<p> 에 · last(['react','vue']) = <b>{last(['react','vue'])}</b> 추가.",
+        ],
+    },
+    {
+        lessonId: 'F-6',
+        kind: 'observe',
+        task: 'raw 의 타입을 unknown → any 로 바꿔보고, typeof 검사를 지워도 에러가 안 나는지 비교해보세요.',
+        hints: [
+            'any 로 바꾸면 raw.length 를 검사 없이 바로 써도 TS 가 막지 않습니다(=위험).',
+            'unknown 은 좁히기 전엔 못 쓰게 막아 안전합니다. 차이를 느꼈으면 완료!',
         ],
     },
 ]

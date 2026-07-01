@@ -5,6 +5,7 @@ import { chapterB } from './ChapterB'
 import { chapterC } from './ChapterC'
 import { chapterD } from './ChapterD'
 import { chapterE } from './ChapterE'
+import { chapterF } from './ChapterF'
 
 export type { Chapter, Lesson } from './shared'
-export const chapters: Chapter[] = [chapterA, chapterB, chapterC, chapterD, chapterE]
+export const chapters: Chapter[] = [chapterA, chapterB, chapterC, chapterD, chapterE, chapterF]
